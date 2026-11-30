@@ -12,7 +12,7 @@
         v-if="event.source === 'community'"
         class="inline-block mb-6 px-3 py-1 border border-amber-200 text-amber-100 text-xs font-semibold uppercase tracking-widest rounded"
       >
-        Community event
+        Hosted by {{ event.organiser || 'a community partner' }}
       </p>
       <h1 class="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-serif font-bold text-white mb-4 leading-tight">
         {{ event.title }}

@@ -8,6 +8,10 @@
 
         <p v-if="event.past" class="text-lg text-stone-700">This event has passed.</p>
 
+        <p v-else-if="event.soldOut" class="inline-block px-8 py-4 rounded-2xl bg-stone-900 text-amber-50 font-serif font-bold text-2xl uppercase tracking-widest">
+          Sold out
+        </p>
+
         <a
           v-else-if="event.cta_mode === 'external'"
           :href="event.external_url"
@@ -17,10 +21,6 @@
         >
           Book Here
         </a>
-
-        <p v-else-if="event.soldOut" class="text-lg text-stone-700">
-          <strong class="text-stone-900">Sold out.</strong> Every place has been taken.
-        </p>
 
         <form v-else class="text-left bg-white rounded-xl p-6 sm:p-8 border border-stone-200 shadow-sm space-y-4" @submit.prevent="book">
           <p class="text-stone-800">

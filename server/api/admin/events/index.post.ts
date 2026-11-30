@@ -1,4 +1,6 @@
 // Create or update an event and its ticket tiers. Body carries `id` when updating.
+import { EVENT_AREAS, EVENT_TAGS } from '~~/utils/eventBlocks'
+
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 const bad = (message: string) => createError({ statusCode: 400, message })
 
@@ -8,7 +10,11 @@ export default defineEventHandler(async (event) => {
   const slug = slugify(String(b?.slug || title))
   const starts = fromSast(b?.starts_local)
   const ends = fromSast(b?.ends_local)
-  const source = b?.source === 'community' ? 'community' : 'own'
+  const sql = useDb()
+  // The organiser must already exist (admins add them first); it decides whether this is our own event.
+  const [organiser] = await sql`select id, is_own from organisers where id = ${Number(b?.organiser_id) || 0}`
+  if (!organiser) throw bad('Choose an organiser')
+  const source = organiser.is_own ? 'own' : 'community'
   const cta = source === 'community' ? 'external' : ['tickets', 'rsvp', 'external'].includes(b?.cta_mode) ? b.cta_mode : 'external'
   const externalUrl = String(b?.external_url || '').trim()
   const tiers: any[] = cta === 'external' ? [] : Array.isArray(b?.tiers) ? b.tiers : []
@@ -36,10 +42,13 @@ export default defineEventHandler(async (event) => {
     hero_image_url: String(b?.hero_image_url || '').trim(),
     cta_mode: cta,
     external_url: externalUrl,
-    sold_out: !!b?.sold_out
+    sold_out: !!b?.sold_out,
+    organiser_id: organiser.id,
+    area: EVENT_AREAS.includes(b?.area) ? b.area : '',
+    // Free RSVP events are tagged Free automatically, so the filter needs no separate price logic.
+    tags: EVENT_TAGS.filter((t) => (Array.isArray(b?.tags) && b.tags.includes(t)) || (t === 'Free' && cta === 'rsvp'))
   }
   const blocks = Array.isArray(b?.blocks) ? b.blocks : []
-  const sql = useDb()
 
   try {
     const id = await sql.begin(async (tx) => {

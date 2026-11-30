@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   return {
     ...rest,
     past: new Date(ev.ends_at) < new Date(),
-    soldOut: bookable && (ev.sold_out || !tier),
+    soldOut: ev.sold_out || (bookable && !tier),
     offer: bookable && tier ? { name: tier.name, price_cents: tier.price_cents, left: spotsLeft(tier) } : null,
     googleLink: googleCalendarLink(ev as any, siteUrl)
   }

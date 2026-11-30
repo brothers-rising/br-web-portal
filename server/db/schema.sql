@@ -43,3 +43,17 @@ create table if not exists orders (
   created_at timestamptz not null default now()
 );
 create index if not exists orders_tier_idx on orders (tier_id);
+
+-- Organisers are added by admins first, so an event can only be attached to a vetted organiser.
+create table if not exists organisers (
+  id serial primary key,
+  name text not null unique,
+  is_own boolean not null default false
+);
+insert into organisers (name, is_own) values ('Brothers Rising', true) on conflict (name) do nothing;
+
+alter table events add column if not exists organiser_id int references organisers (id);
+alter table events add column if not exists tags text[] not null default '{}';
+alter table events add column if not exists area text not null default '';
+update events set organiser_id = (select id from organisers where is_own order by id limit 1)
+  where organiser_id is null and source = 'own';

@@ -46,6 +46,47 @@
             </div>
           </div>
 
+          <!-- Filters: collapsed to one line until opened, so the calendar stays compact -->
+          <div class="mb-4">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" :class="softBtn" :aria-expanded="showFilters" @click="showFilters = !showFilters">
+                Filters<template v-if="activeCount"> · {{ activeCount }}</template>
+              </button>
+              <button v-if="activeCount" type="button" class="min-h-[36px] px-3 rounded-full text-sm font-semibold text-stone-700 hover:bg-stone-200" @click="clearFilters">Clear</button>
+              <span v-if="activeCount" class="text-sm text-stone-700">{{ shownCount }} {{ shownCount === 1 ? 'event' : 'events' }}</span>
+            </div>
+
+            <div v-if="showFilters" class="mt-3 rounded-2xl bg-white/70 border border-stone-200 p-3 sm:p-4 flex flex-col gap-3">
+              <div v-if="view === 'list'" class="flex flex-wrap items-end gap-3">
+                <label class="text-xs font-semibold uppercase tracking-widest text-amber-800">
+                  From
+                  <input v-model="filters.from" type="date" :class="dateInput" />
+                </label>
+                <label class="text-xs font-semibold uppercase tracking-widest text-amber-800">
+                  To
+                  <input v-model="filters.to" type="date" :min="filters.from" :class="dateInput" />
+                </label>
+                <button type="button" :class="pill(!filters.from && !filters.to)" :aria-pressed="!filters.from && !filters.to" @click="filters.from = filters.to = ''">All time</button>
+                <button type="button" :class="pill(filters.from === today && !filters.to)" :aria-pressed="filters.from === today && !filters.to" @click="(filters.from = today), (filters.to = '')">Upcoming</button>
+              </div>
+              <div v-for="g in groups" :key="g.key">
+                <p class="text-xs font-semibold uppercase tracking-widest text-amber-800 mb-1.5">{{ g.label }}</p>
+                <div class="flex flex-wrap gap-2">
+                  <button
+                    v-for="o in g.options"
+                    :key="o"
+                    type="button"
+                    :class="pill(filters[g.key].includes(o))"
+                    :aria-pressed="filters[g.key].includes(o)"
+                    @click="toggle(g.key, o)"
+                  >
+                    {{ o }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <p v-if="error" role="alert" class="mb-4 text-sm text-stone-700">The calendar could not be loaded right now. Please try again shortly.</p>
 
           <!-- Month: FullCalendar grid, re-created when the month changes -->
@@ -79,16 +120,17 @@
                   <div class="text-xs font-semibold text-amber-900">{{ e.time }}</div>
                   <div class="font-serif font-bold text-sm md:text-[0.8125rem] text-stone-800 leading-snug hyphens-auto">{{ e.title }}</div>
                   <div class="text-xs text-stone-700 truncate">{{ e.location }}</div>
+                  <div v-if="e.soldOut" :class="soldBadge" class="mt-1">Sold out</div>
                 </NuxtLink>
               </div>
             </div>
             <p v-if="!weekDays.some((d) => d.events.length)" class="md:hidden text-stone-700 text-center py-6">Nothing scheduled this week.</p>
           </div>
 
-          <!-- List: upcoming events grouped under a tinted row per day -->
+          <!-- List: events in the chosen date range, grouped under a tinted row per day -->
           <div v-else class="rounded-2xl overflow-hidden border border-stone-200 bg-white/60">
-            <p v-if="!upcoming.length" class="text-stone-700 text-center py-8">Nothing scheduled yet.</p>
-            <template v-for="day in upcomingDays" :key="day.date">
+            <p v-if="!listed.length" class="text-stone-700 text-center py-8">{{ activeCount ? 'No events match these filters.' : 'Nothing scheduled yet.' }}</p>
+            <template v-for="day in listDays" :key="day.date">
               <div
                 class="flex justify-between gap-4 px-4 py-2 text-sm font-semibold text-amber-900"
                 :class="day.date === today ? 'bg-amber-200' : 'bg-amber-100/70'"
@@ -105,6 +147,7 @@
                 <span class="w-12 shrink-0 text-sm font-semibold text-stone-800">{{ e.time }}</span>
                 <span class="w-2.5 h-2.5 shrink-0 rounded-full" :class="e.source === 'community' ? 'bg-amber-600' : 'bg-stone-800'" aria-hidden="true" />
                 <span class="min-w-0 flex-1 font-serif font-bold text-stone-800 truncate">{{ e.title }}</span>
+                <span v-if="e.soldOut" :class="soldBadge">Sold out</span>
                 <span class="hidden sm:block shrink-0 text-sm text-stone-700">{{ e.location }}</span>
               </NuxtLink>
             </template>
@@ -141,6 +184,10 @@ const VIEWS = [
 type View = (typeof VIEWS)[number]['id']
 
 const softBtn = 'inline-flex items-center min-h-[36px] px-4 rounded-full bg-white border border-stone-300 hover:border-stone-500 text-stone-800 font-semibold text-sm transition-colors'
+const dateInput = 'block mt-1 min-h-[36px] px-3 rounded-full border border-stone-300 bg-white text-sm font-normal normal-case tracking-normal text-stone-800'
+const soldBadge = 'inline-block shrink-0 px-2.5 py-0.5 rounded-full bg-stone-900 text-amber-50 text-[0.6875rem] font-bold uppercase tracking-widest'
+const pill = (on: boolean) =>
+  `min-h-[32px] px-3.5 rounded-full text-sm font-semibold border ${on ? 'bg-stone-800 border-stone-800 text-amber-50' : 'bg-white border-stone-300 text-stone-800 hover:border-stone-500'}`
 const roundBtn = 'w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-full bg-white text-stone-800 shadow-sm border border-stone-200 hover:bg-stone-100'
 
 const { data: events, error } = await useFetch<any[]>('/api/events', { default: () => [] })
@@ -192,12 +239,44 @@ const items = computed(() =>
     }
   })
 )
-const upcoming = computed(() => items.value.filter((e) => new Date(e.end).getTime() >= now.value))
+// Filters. Organiser, type and area narrow every view; the date range applies to the list only.
+type Group = 'organisers' | 'tags' | 'areas'
+const showFilters = ref(false)
+const filters = reactive({ organisers: [] as string[], tags: [] as string[], areas: [] as string[], from: today, to: '' })
+const toggle = (key: Group, value: string) => {
+  const list = filters[key]
+  list.includes(value) ? list.splice(list.indexOf(value), 1) : list.push(value)
+}
+const clearFilters = () => Object.assign(filters, { organisers: [], tags: [], areas: [], from: today, to: '' })
 
-// Upcoming events grouped by day, for the list view.
-const upcomingDays = computed(() => {
+const inRange = (e: { date: string }) => (!filters.from || e.date >= filters.from) && (!filters.to || e.date <= filters.to)
+// Within a group any selected option matches; across groups all must match.
+const matches = (e: any) =>
+  (!filters.organisers.length || filters.organisers.includes(e.organiser)) &&
+  (!filters.tags.length || e.tags.some((t: string) => filters.tags.includes(t))) &&
+  (!filters.areas.length || filters.areas.includes(e.area))
+
+const filtered = computed(() => items.value.filter(matches))
+const listed = computed(() => filtered.value.filter(inRange))
+const shownCount = computed(() => (view.value === 'list' ? listed.value.length : filtered.value.length))
+const activeCount = computed(
+  () => filters.organisers.length + filters.tags.length + filters.areas.length + (filters.from !== today || filters.to ? 1 : 0)
+)
+
+const distinct = (values: string[]) => [...new Set(values.filter(Boolean))].sort()
+const groups = computed(() =>
+  [
+    { key: 'organisers' as Group, label: 'Organiser', options: distinct(items.value.map((e) => e.organiser)) },
+    { key: 'tags' as Group, label: 'Type', options: EVENT_TAGS.filter((t) => items.value.some((e) => e.tags.includes(t))) },
+    // Only areas that have an event in the chosen date range (every area when the range is "all time").
+    { key: 'areas' as Group, label: 'Area', options: distinct([...items.value.filter(inRange).map((e) => e.area), ...filters.areas]) }
+  ].filter((g) => g.options.length)
+)
+
+// Listed events grouped by day.
+const listDays = computed(() => {
   const days: { date: string; label: string; weekday: string; events: any[] }[] = []
-  for (const e of upcoming.value) {
+  for (const e of listed.value) {
     if (days.at(-1)?.date !== e.date) {
       days.push({ date: e.date, label: fmt(e.date, { day: 'numeric', month: 'long', year: 'numeric' }), weekday: e.weekdayLong, events: [] })
     }
@@ -210,7 +289,7 @@ const weekDays = computed(() => {
   const monday = mondayOf(cursor.value)
   return Array.from({ length: 7 }, (_, i) => {
     const date = addDays(monday, i)
-    return { date, weekday: fmt(date, { weekday: 'short' }), number: fmt(date, { day: 'numeric' }), events: items.value.filter((e) => e.date === date) }
+    return { date, weekday: fmt(date, { weekday: 'short' }), number: fmt(date, { day: 'numeric' }), events: filtered.value.filter((e) => e.date === date) }
   })
 })
 
@@ -235,8 +314,8 @@ const monthOptions = computed(() => ({
   eventDisplay: 'block',
   displayEventTime: false, // cells are narrow: title only
   dayMaxEvents: 2,
-  events: items.value.map((e) => ({
-    title: e.title,
+  events: filtered.value.map((e) => ({
+    title: e.soldOut ? `Sold out · ${e.title}` : e.title,
     start: e.start,
     end: e.end,
     url: `/events/${e.slug}`,

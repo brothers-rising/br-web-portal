@@ -202,3 +202,11 @@ All variables are listed in `.env.example`.
 | `components/event/`, `utils/eventBlocks.ts` | Template blocks |
 | `pages/events/`, `pages/admin/` | Pages |
 | `tests/booking.test.ts` | `npm test` |
+
+## 10. Changes since the first build (30 November 2026)
+
+- **Views.** Month (FullCalendar grid), Week (one column per day with event cards, no hourly grid) and List (events grouped under a tinted row per day). The toolbar and view switch are our own; FullCalendar only draws the month grid.
+- **Organisers.** New `organisers` table (`name`, `is_own`). Admins add an organiser on `/admin` before any event can be attached to it; the event editor picks from that list. An event whose organiser is not Brothers Rising can only link out for booking.
+- **Filters.** `events.tags` (fixed vocabulary in `utils/eventBlocks.ts`) and `events.area`. The calendar filters by organiser, type and area in every view; the list also has a date range, and its area options are limited to areas with an event in that range. Free RSVP events get the `Free` tag automatically.
+- **Sold out.** Sold-out events stay visible with a "Sold out" sign in the list, week cards, month pills and on the event page. An admin can mark any event sold out, including ones booked elsewhere.
+- **Samples.** `server/db/seed-samples.sql` loads placeholder events and three placeholder organisers.

@@ -15,6 +15,10 @@ export const BLOCK_LABELS: Record<string, string> = {
   commit: 'Ready to commit'
 }
 
+// Filter vocabulary. Fixed here so the editor's checkboxes and the calendar's filters always agree.
+export const EVENT_TAGS = ['Circle', 'Active', 'Social', 'Workshop', 'Talk', 'Retreat', 'Regular', 'Newcomers welcome', 'Free']
+export const EVENT_AREAS = ['City Bowl', 'Atlantic Seaboard', 'Southern Suburbs', 'Northern Suburbs', 'South Peninsula', 'West Coast', 'Winelands', 'Online']
+
 // These three always show.
 export const REQUIRED_BLOCKS = ['hero', 'details', 'commit']
 

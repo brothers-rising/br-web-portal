@@ -40,10 +40,9 @@
               </select>
             </label>
             <label class="block">
-              <span :class="label">Whose event</span>
-              <select v-model="form.source" :class="input">
-                <option value="own">Brothers Rising</option>
-                <option value="community">Community event</option>
+              <span :class="label">Organiser</span>
+              <select v-model.number="form.organiser_id" required :class="input">
+                <option v-for="o in organisers" :key="o.id" :value="o.id">{{ o.name }}</option>
               </select>
             </label>
           </div>
@@ -54,6 +53,25 @@
             </label>
             <p v-if="uploading" class="text-sm text-stone-700 mt-2">Uploading…</p>
             <img v-if="form.hero_image_url" :src="form.hero_image_url" alt="Hero image preview" class="mt-3 h-32 rounded border border-stone-300 object-cover" />
+          </div>
+        </fieldset>
+
+        <fieldset :class="card">
+          <legend :class="legend">Calendar filters</legend>
+          <label class="block">
+            <span :class="label">Area</span>
+            <select v-model="form.area" :class="input">
+              <option value="">Not set</option>
+              <option v-for="a in EVENT_AREAS" :key="a" :value="a">{{ a }}</option>
+            </select>
+          </label>
+          <div>
+            <span :class="label">Tags</span>
+            <div class="flex flex-wrap gap-x-5 gap-y-2">
+              <label v-for="t in EVENT_TAGS" :key="t" class="flex items-center gap-2 text-sm text-stone-800 min-h-[32px]">
+                <input v-model="form.tags" type="checkbox" :value="t" class="w-5 h-5" /> {{ t }}
+              </label>
+            </div>
           </div>
         </fieldset>
 
@@ -74,7 +92,7 @@
           <template v-if="b.type === 'commit'">
             <label class="block">
               <span :class="label">How people book</span>
-              <select v-model="form.cta_mode" :disabled="form.source === 'community'" :class="input">
+              <select v-model="form.cta_mode" :disabled="community" :class="input">
                 <option value="tickets">Paid tickets on this site</option>
                 <option value="rsvp">Free RSVP on this site</option>
                 <option value="external">External booking link</option>
@@ -111,10 +129,10 @@
               <button type="button" class="min-h-[44px] px-4 border border-stone-400 rounded text-sm font-semibold text-stone-800 hover:bg-stone-50" @click="addTier">
                 Add a tier
               </button>
-              <label class="flex items-center gap-2 text-sm text-stone-800">
-                <input v-model="form.sold_out" type="checkbox" class="w-5 h-5" /> Mark as sold out now, whatever the counts say
-              </label>
             </template>
+            <label class="flex items-center gap-2 text-sm text-stone-800">
+              <input v-model="form.sold_out" type="checkbox" class="w-5 h-5" /> Mark as sold out (shows a Sold out sign on the calendar and the page)
+            </label>
           </template>
         </fieldset>
 
@@ -203,13 +221,16 @@ const uploading = ref(false)
 const saved = ref(false)
 const error = ref('')
 const orders = ref<any[]>([])
+const organisers = ref<any[]>([])
 
 const form = reactive<any>({
   id: null,
   title: '',
   slug: '',
   status: 'draft',
-  source: 'own',
+  organiser_id: null,
+  area: '',
+  tags: [],
   starts_local: '',
   ends_local: '',
   location: '',
@@ -221,8 +242,9 @@ const form = reactive<any>({
   tiers: []
 })
 
-// Community events can only link out; we never take money on someone else's behalf.
-const mode = computed(() => (form.source === 'community' ? 'external' : form.cta_mode))
+// Another organiser's event can only link out; we never take money on someone else's behalf.
+const community = computed(() => organisers.value.find((o) => o.id === form.organiser_id)?.is_own === false)
+const mode = computed(() => (community.value ? 'external' : form.cta_mode))
 const bookedCount = computed(() => orders.value.filter((o) => o.status !== 'held').reduce((n, o) => n + o.quantity, 0))
 const addTier = () => form.tiers.push({ name: '', price: 0, quantity: 0, sales_end_local: '' })
 
@@ -237,7 +259,9 @@ function fill(ev: any, copy = false) {
     title: ev.title,
     slug: copy ? '' : ev.slug,
     status: copy ? 'draft' : ev.status,
-    source: ev.source,
+    organiser_id: ev.organiser_id,
+    area: ev.area,
+    tags: [...ev.tags],
     starts_local: ev.starts_local,
     ends_local: ev.ends_local,
     location: ev.location,
@@ -262,8 +286,9 @@ onMounted(async () => {
   // "new?from=12" starts a new draft as a copy of event 12 (used for the fortnightly circles).
   const source = id === 'new' ? route.query.from : id
   try {
+    organisers.value = await $fetch('/api/admin/organisers')
     if (source) fill(await $fetch(`/api/admin/events/${source}`), id === 'new')
-    else await $fetch('/api/admin/me')
+    form.organiser_id ??= organisers.value.find((o) => o.is_own)?.id ?? null
   } catch (err) {
     await fail(err)
   }

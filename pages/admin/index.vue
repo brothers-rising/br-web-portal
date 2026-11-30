@@ -41,6 +41,26 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Organisers are added here first; the event editor can only pick from this list. -->
+      <section class="mt-12 max-w-xl">
+        <h2 class="text-2xl font-serif font-bold text-stone-800 mb-1">Organisers</h2>
+        <p class="text-sm text-stone-700 mb-4">Add a partner here once you've vetted them. Their events can then be attached to them and filtered by name on the calendar.</p>
+        <ul class="bg-white rounded-xl border border-stone-200 divide-y divide-stone-200 mb-4">
+          <li v-for="o in organisers" :key="o.id" class="flex justify-between gap-4 px-4 py-3 text-sm text-stone-800">
+            <span class="font-semibold">{{ o.name }}</span>
+            <span class="text-stone-700">{{ o.events }} {{ o.events === 1 ? 'event' : 'events' }}</span>
+          </li>
+        </ul>
+        <form class="flex flex-wrap gap-3 items-end" @submit.prevent="addOrganiser">
+          <label class="flex-1 min-w-[12rem]">
+            <span class="block text-sm font-semibold text-stone-800 mb-1">New organiser</span>
+            <input v-model="newOrganiser" required class="w-full min-h-[44px] px-3 py-2 border border-stone-400 rounded bg-white" />
+          </label>
+          <button type="submit" class="min-h-[44px] px-4 bg-stone-900 hover:bg-stone-800 text-amber-50 font-semibold text-sm rounded">Add</button>
+        </form>
+        <p v-if="organiserError" role="alert" class="mt-2 text-sm text-red-800">{{ organiserError }}</p>
+      </section>
     </div>
   </main>
 </template>
@@ -51,4 +71,18 @@ useHead({ title: 'Admin | Brothers Rising', meta: [{ name: 'robots', content: 'n
 // Client-side only: the API is what's protected, and a 401 sends you to sign in.
 const { data: events, pending, error } = await useFetch<any[]>('/api/admin/events', { server: false, lazy: true })
 watch(error, (e) => e?.statusCode === 401 && navigateTo('/admin/login'), { immediate: true })
+
+const { data: organisers, refresh: refreshOrganisers } = await useFetch<any[]>('/api/admin/organisers', { server: false, lazy: true, default: () => [] })
+const newOrganiser = ref('')
+const organiserError = ref('')
+async function addOrganiser() {
+  organiserError.value = ''
+  try {
+    await $fetch('/api/admin/organisers', { method: 'POST', body: { name: newOrganiser.value } })
+    newOrganiser.value = ''
+    await refreshOrganisers()
+  } catch (err: any) {
+    organiserError.value = err?.data?.message || 'Could not add the organiser'
+  }
+}
 </script>

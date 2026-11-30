@@ -5,8 +5,8 @@ import { escapeHtml, sendMail } from './mail'
 export async function loadEvent(where: { slug: string } | { id: number }) {
   const sql = useDb()
   const [ev] = 'id' in where
-    ? await sql`select * from events where id = ${where.id}`
-    : await sql`select * from events where slug = ${where.slug}`
+    ? await sql`select e.*, o.name as organiser from events e left join organisers o on o.id = e.organiser_id where e.id = ${where.id}`
+    : await sql`select e.*, o.name as organiser from events e left join organisers o on o.id = e.organiser_id where e.slug = ${where.slug}`
   if (!ev) return null
 
   const tiers = await sql<Tier[]>`
