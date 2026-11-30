@@ -85,39 +85,6 @@
             <p v-if="!weekDays.some((d) => d.events.length)" class="md:hidden text-stone-700 text-center py-6">Nothing scheduled this week.</p>
           </div>
 
-          <!-- Cards: upcoming events as a carousel, styled after the homepage's featured cards -->
-          <div v-else-if="view === 'cards'">
-            <p v-if="!upcoming.length" class="text-stone-700 text-center py-8">Nothing scheduled yet.</p>
-            <template v-else>
-              <div ref="carousel" class="br-carousel flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-3 -mx-1 px-1">
-                <NuxtLink
-                  v-for="e in upcoming"
-                  :key="e.slug"
-                  :to="`/events/${e.slug}`"
-                  class="group snap-start shrink-0 w-[78%] sm:w-60 bg-stone-50 rounded-2xl p-5 border border-stone-200 shadow-sm hover:shadow-md hover:border-amber-200 transition-all text-center"
-                >
-                  <div class="mx-auto mb-4 w-16 rounded-2xl bg-stone-800 py-2">
-                    <div class="text-[0.6875rem] font-semibold uppercase tracking-widest text-amber-200">{{ e.month }}</div>
-                    <div class="font-serif font-bold text-2xl text-amber-50 leading-none">{{ e.number }}</div>
-                  </div>
-                  <h3 class="font-serif font-bold text-lg text-stone-800 mb-1 group-hover:text-amber-800 transition-colors">{{ e.title }}</h3>
-                  <p class="text-sm text-stone-700">{{ e.weekdayLong }}, {{ e.time }}</p>
-                  <p class="text-sm text-stone-700 mb-3">{{ e.location }}</p>
-                  <p v-if="e.source === 'community'" class="text-[0.6875rem] font-semibold uppercase tracking-widest text-amber-800 mb-2">Community event</p>
-                  <span class="text-amber-800 font-semibold text-xs uppercase tracking-wide">View details</span>
-                </NuxtLink>
-              </div>
-              <div class="flex justify-center gap-2 mt-1">
-                <button type="button" :class="roundBtn" aria-label="Previous events" @click="slide(-1)">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7" /></svg>
-                </button>
-                <button type="button" :class="roundBtn" aria-label="More events" @click="slide(1)">
-                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
-                </button>
-              </div>
-            </template>
-          </div>
-
           <!-- List: upcoming events grouped under a tinted row per day -->
           <div v-else class="rounded-2xl overflow-hidden border border-stone-200 bg-white/60">
             <p v-if="!upcoming.length" class="text-stone-700 text-center py-8">Nothing scheduled yet.</p>
@@ -169,7 +136,6 @@ useHead({
 const VIEWS = [
   { id: 'month', label: 'Month' },
   { id: 'week', label: 'Week' },
-  { id: 'cards', label: 'Cards' },
   { id: 'list', label: 'List' }
 ] as const
 type View = (typeof VIEWS)[number]['id']
@@ -256,9 +222,6 @@ const title = computed(() => {
   }
   return 'Upcoming'
 })
-
-const carousel = ref<HTMLElement>()
-const slide = (dir: number) => carousel.value?.scrollBy({ left: dir * carousel.value.clientWidth * 0.8, behavior: 'smooth' })
 
 const monthOptions = computed(() => ({
   plugins: [classicThemePlugin, dayGridPlugin],
@@ -347,12 +310,5 @@ const monthOptions = computed(() => ({
   border-radius: 9999px;
   padding-inline: 0.5rem;
   font-weight: 600;
-}
-/* The carousel is moved by swipe or its arrow buttons, so its scrollbar is hidden. */
-.br-carousel {
-  scrollbar-width: none;
-}
-.br-carousel::-webkit-scrollbar {
-  display: none;
 }
 </style>
