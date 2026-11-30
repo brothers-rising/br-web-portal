@@ -120,7 +120,7 @@
                   <div class="text-xs font-semibold text-amber-900">{{ e.time }}</div>
                   <div class="font-serif font-bold text-sm md:text-[0.8125rem] text-stone-800 leading-snug hyphens-auto">{{ e.title }}</div>
                   <div class="text-xs text-stone-700 truncate">{{ e.location }}</div>
-                  <div v-if="e.soldOut" :class="soldBadge" class="mt-1">Sold out</div>
+                  <div v-if="e.soldOut" class="mt-1.5 w-fit max-w-full px-2 py-0.5 rounded-full bg-stone-900 text-amber-50 text-[0.625rem] leading-4 font-bold uppercase tracking-wider whitespace-nowrap">Sold out</div>
                 </NuxtLink>
               </div>
             </div>
@@ -185,7 +185,7 @@ type View = (typeof VIEWS)[number]['id']
 
 const softBtn = 'inline-flex items-center min-h-[36px] px-4 rounded-full bg-white border border-stone-300 hover:border-stone-500 text-stone-800 font-semibold text-sm transition-colors'
 const dateInput = 'block mt-1 min-h-[36px] px-3 rounded-full border border-stone-300 bg-white text-sm font-normal normal-case tracking-normal text-stone-800'
-const soldBadge = 'inline-block shrink-0 px-2.5 py-0.5 rounded-full bg-stone-900 text-amber-50 text-[0.6875rem] font-bold uppercase tracking-widest'
+const soldBadge = 'inline-block shrink-0 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-stone-900 text-amber-50 text-[0.6875rem] font-bold uppercase tracking-widest'
 const pill = (on: boolean) =>
   `min-h-[32px] px-3.5 rounded-full text-sm font-semibold border ${on ? 'bg-stone-800 border-stone-800 text-amber-50' : 'bg-white border-stone-300 text-stone-800 hover:border-stone-500'}`
 const roundBtn = 'w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-full bg-white text-stone-800 shadow-sm border border-stone-200 hover:bg-stone-100'
