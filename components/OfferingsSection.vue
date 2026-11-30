@@ -206,25 +206,8 @@
         </div>
       </div>
 
-      <!-- Featured / Upcoming -->
-      <div class="mt-12 md:mt-16">
-        <h3 class="text-xl sm:text-2xl font-serif font-bold text-stone-800 mb-6 text-center">
-          Featured
-        </h3>
-        <div class="flex flex-wrap justify-center gap-6">
-          <FeaturedCard
-            title="The Spirit of Pamoja"
-            subtitle="March 22 | The Gathering of Men"
-            link="/pamoja"
-          />
-
-          <FeaturedCard
-            title="Conscious Men's Retreat"
-            subtitle="TBC | Waterfall Farm"
-            link="/retreat"
-          />
-        </div>
-      </div>
+      <!-- Featured events: upcoming / past carousel fed by the events calendar -->
+      <FeaturedEvents />
     </div>
   </section>
 </template>

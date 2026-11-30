@@ -91,7 +91,9 @@
 
           <!-- Month: FullCalendar grid, re-created when the month changes -->
           <ClientOnly v-if="view === 'month'">
-            <FullCalendar :key="cursor.slice(0, 7)" :options="monthOptions" class="br-calendar" />
+            <div @mouseover="onMonthOver" @mouseout="onMonthOut" @click.capture="onMonthClick">
+              <FullCalendar :key="cursor.slice(0, 7)" :options="monthOptions" class="br-calendar" />
+            </div>
             <template #fallback>
               <p class="text-stone-700 py-12 text-center">Loading the calendar…</p>
             </template>
@@ -160,6 +162,24 @@
         </div>
       </div>
     </main>
+
+    <!-- Month view preview: follows the mouse on a computer; on a touch screen the first tap shows it and tapping it opens the event -->
+    <NuxtLink
+      v-if="preview"
+      :to="`/events/${preview.e.slug}`"
+      class="br-preview fixed z-40 w-64 rounded-2xl bg-stone-50 border border-stone-200 shadow-lg p-4 text-left"
+      :class="{ 'pointer-events-none': !touch }"
+      :style="{ left: `${preview.x}px`, top: `${preview.y}px`, transform: preview.above ? 'translateY(-100%)' : 'none' }"
+    >
+      <p class="text-xs font-semibold uppercase tracking-widest text-amber-800">{{ preview.e.weekdayLong }} {{ preview.e.number }} {{ preview.e.month }} · {{ preview.e.time }}</p>
+      <p class="font-serif font-bold text-lg text-stone-800 leading-snug mt-1">{{ preview.e.title }}</p>
+      <p class="text-sm text-stone-700">{{ preview.e.location }}<template v-if="preview.e.source === 'community'"> · {{ preview.e.organiser }}</template></p>
+      <p v-if="preview.e.summary" class="text-sm text-stone-700 mt-2">{{ preview.e.summary }}</p>
+      <p class="mt-3 flex items-center justify-between gap-2">
+        <span class="text-amber-800 font-semibold text-xs uppercase tracking-wide">{{ touch ? 'Tap to view details' : 'Click to view details' }}</span>
+        <span v-if="preview.e.soldOut" :class="soldBadge">Sold out</span>
+      </p>
+    </NuxtLink>
     <Footer />
   </div>
 </template>
@@ -301,6 +321,60 @@ const title = computed(() => {
   }
   return 'Upcoming'
 })
+
+// Month view preview card.
+const preview = ref<null | { e: any; x: number; y: number; above: boolean }>(null)
+const touch = ref(false)
+function showPreview(el: HTMLElement, slug: string) {
+  const e = items.value.find((i) => i.slug === slug)
+  if (!e) return
+  const r = el.getBoundingClientRect()
+  const width = 256
+  const above = r.bottom + 220 > window.innerHeight // not enough room below: open upwards
+  preview.value = {
+    e,
+    x: Math.min(Math.max(8, r.left + r.width / 2 - width / 2), window.innerWidth - width - 8),
+    y: above ? r.top - 8 : r.bottom + 8,
+    above
+  }
+}
+const hidePreview = () => (preview.value = null)
+
+// The month grid's event pills are plain links, so the preview hangs off ordinary mouse and click events on its wrapper.
+const pillOf = (ev: Event) => (ev.target as HTMLElement).closest?.<HTMLAnchorElement>('a[href^="/events/"]') ?? null
+const slugOf = (pill: HTMLAnchorElement) => pill.getAttribute('href')!.split('/').pop()!
+function onMonthOver(ev: MouseEvent) {
+  const pill = pillOf(ev)
+  if (pill && !touch.value) showPreview(pill, slugOf(pill))
+}
+function onMonthOut(ev: MouseEvent) {
+  const pill = pillOf(ev)
+  if (pill && !touch.value && !pill.contains(ev.relatedTarget as Node)) hidePreview()
+}
+function onMonthClick(ev: MouseEvent) {
+  const pill = pillOf(ev)
+  // Touch: the first tap previews; a second tap on the pill, or a tap on the preview, opens the event.
+  if (pill && touch.value && preview.value?.e.slug !== slugOf(pill)) {
+    ev.preventDefault()
+    ev.stopPropagation()
+    showPreview(pill, slugOf(pill))
+  }
+}
+onMounted(() => {
+  touch.value = window.matchMedia('(hover: none)').matches
+  // On a touch screen, a tap anywhere but the preview or an event closes it; scrolling always does.
+  const onDown = (ev: Event) => {
+    const t = ev.target as HTMLElement
+    if (touch.value && !t.closest?.('.br-preview') && !t.closest?.('.br-calendar a')) hidePreview()
+  }
+  document.addEventListener('pointerdown', onDown)
+  window.addEventListener('scroll', hidePreview, { passive: true })
+  onUnmounted(() => {
+    document.removeEventListener('pointerdown', onDown)
+    window.removeEventListener('scroll', hidePreview)
+  })
+})
+watch([view, cursor], hidePreview)
 
 const monthOptions = computed(() => ({
   plugins: [classicThemePlugin, dayGridPlugin],
