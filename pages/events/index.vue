@@ -28,7 +28,6 @@
                 </button>
               </template>
               <h2 class="font-serif font-bold text-lg sm:text-xl text-stone-800" :class="{ 'ml-2': paged }">{{ title }}</h2>
-              <button v-if="paged && !onToday" type="button" class="ml-1 px-3 min-h-[36px] rounded-full text-sm font-semibold text-stone-700 hover:bg-stone-200" @click="cursor = today">Today</button>
             </div>
 
             <div role="tablist" aria-label="Change view" class="flex w-full sm:w-auto gap-0.5 p-[3px] rounded-full bg-stone-200">
@@ -119,25 +118,29 @@
             </template>
           </div>
 
-          <!-- List: the same upcoming events, one compact row each -->
-          <div v-else class="flex flex-col gap-2">
+          <!-- List: upcoming events grouped under a tinted row per day -->
+          <div v-else class="rounded-2xl overflow-hidden border border-stone-200 bg-white/60">
             <p v-if="!upcoming.length" class="text-stone-700 text-center py-8">Nothing scheduled yet.</p>
-            <NuxtLink
-              v-for="e in upcoming"
-              :key="e.slug"
-              :to="`/events/${e.slug}`"
-              class="flex items-center gap-3 rounded-2xl bg-white/70 border border-stone-200 p-2 pr-4 hover:shadow-sm hover:border-amber-200 transition-all"
-            >
-              <div class="w-12 shrink-0 rounded-xl bg-stone-800 py-1.5 text-center">
-                <div class="text-[0.625rem] font-semibold uppercase tracking-widest text-amber-200">{{ e.month }}</div>
-                <div class="font-serif font-bold text-lg text-amber-50 leading-none">{{ e.number }}</div>
+            <template v-for="day in upcomingDays" :key="day.date">
+              <div
+                class="flex justify-between gap-4 px-4 py-2 text-sm font-semibold text-amber-900"
+                :class="day.date === today ? 'bg-amber-200' : 'bg-amber-100/70'"
+              >
+                <span>{{ day.label }}</span>
+                <span class="text-xs uppercase tracking-widest self-center">{{ day.date === today ? 'Today' : day.weekday }}</span>
               </div>
-              <div class="min-w-0 flex-1">
-                <div class="font-serif font-bold text-stone-800 truncate">{{ e.title }}</div>
-                <div class="text-sm text-stone-700 truncate">{{ e.weekday }} {{ e.time }} · {{ e.location }}</div>
-              </div>
-              <span v-if="e.source === 'community'" class="hidden sm:inline shrink-0 text-[0.6875rem] font-semibold uppercase tracking-widest text-amber-800">Community</span>
-            </NuxtLink>
+              <NuxtLink
+                v-for="e in day.events"
+                :key="e.slug"
+                :to="`/events/${e.slug}`"
+                class="flex items-center gap-3 px-4 py-2.5 border-t border-stone-200 hover:bg-amber-50 transition-colors"
+              >
+                <span class="w-12 shrink-0 text-sm font-semibold text-stone-800">{{ e.time }}</span>
+                <span class="w-2.5 h-2.5 shrink-0 rounded-full" :class="e.source === 'community' ? 'bg-amber-600' : 'bg-stone-800'" aria-hidden="true" />
+                <span class="min-w-0 flex-1 font-serif font-bold text-stone-800 truncate">{{ e.title }}</span>
+                <span class="hidden sm:block shrink-0 text-sm text-stone-700">{{ e.location }}</span>
+              </NuxtLink>
+            </template>
           </div>
 
           <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-stone-700">
@@ -198,9 +201,6 @@ onMounted(() => {
 
 const cursor = ref(today) // any day inside the month or week being shown
 const paged = computed(() => view.value === 'month' || view.value === 'week')
-const onToday = computed(() =>
-  view.value === 'month' ? cursor.value.slice(0, 7) === today.slice(0, 7) : mondayOf(cursor.value) === mondayOf(today)
-)
 
 function step(dir: number) {
   if (view.value === 'week') cursor.value = addDays(cursor.value, 7 * dir)
@@ -227,6 +227,18 @@ const items = computed(() =>
   })
 )
 const upcoming = computed(() => items.value.filter((e) => new Date(e.end).getTime() >= now.value))
+
+// Upcoming events grouped by day, for the list view.
+const upcomingDays = computed(() => {
+  const days: { date: string; label: string; weekday: string; events: any[] }[] = []
+  for (const e of upcoming.value) {
+    if (days.at(-1)?.date !== e.date) {
+      days.push({ date: e.date, label: fmt(e.date, { day: 'numeric', month: 'long', year: 'numeric' }), weekday: e.weekdayLong, events: [] })
+    }
+    days.at(-1)!.events.push(e)
+  }
+  return days
+})
 
 const weekDays = computed(() => {
   const monday = mondayOf(cursor.value)
