@@ -10,21 +10,135 @@
           </div>
           <p class="flex flex-wrap items-center gap-2 text-sm text-stone-700">
             <span>Add to your calendar:</span>
-            <a :href="googleSubscribe" target="_blank" rel="noopener noreferrer" :class="subscribeBtn">Google</a>
-            <a :href="webcal" :class="subscribeBtn">Apple / Outlook</a>
+            <a :href="googleSubscribe" target="_blank" rel="noopener noreferrer" :class="softBtn">Google</a>
+            <a :href="webcal" :class="softBtn">Apple / Outlook</a>
           </p>
         </div>
 
-        <!-- One soft card holds the calendar and its legend -->
+        <!-- One soft card holds the toolbar, the current view and the legend -->
         <div class="bg-amber-50 rounded-3xl border border-stone-200 shadow-sm p-3 sm:p-5">
-          <ClientOnly>
-            <FullCalendar :options="options" class="br-calendar" />
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-4">
+            <div class="flex items-center gap-2 min-h-[36px]">
+              <template v-if="paged">
+                <button type="button" :class="roundBtn" :aria-label="`Previous ${view}`" @click="step(-1)">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7" /></svg>
+                </button>
+                <button type="button" :class="roundBtn" :aria-label="`Next ${view}`" @click="step(1)">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+                </button>
+              </template>
+              <h2 class="font-serif font-bold text-lg sm:text-xl text-stone-800" :class="{ 'ml-2': paged }">{{ title }}</h2>
+              <button v-if="paged && !onToday" type="button" class="ml-1 px-3 min-h-[36px] rounded-full text-sm font-semibold text-stone-700 hover:bg-stone-200" @click="cursor = today">Today</button>
+            </div>
+
+            <div role="tablist" aria-label="Change view" class="flex w-full sm:w-auto gap-0.5 p-[3px] rounded-full bg-stone-200">
+              <button
+                v-for="v in VIEWS"
+                :key="v.id"
+                type="button"
+                role="tab"
+                :aria-selected="view === v.id"
+                class="flex-1 sm:flex-none min-h-[32px] px-4 rounded-full text-sm font-semibold"
+                :class="view === v.id ? 'bg-stone-800 text-amber-50' : 'text-stone-800 hover:bg-stone-300'"
+                @click="view = v.id"
+              >
+                {{ v.label }}
+              </button>
+            </div>
+          </div>
+
+          <p v-if="error" role="alert" class="mb-4 text-sm text-stone-700">The calendar could not be loaded right now. Please try again shortly.</p>
+
+          <!-- Month: FullCalendar grid, re-created when the month changes -->
+          <ClientOnly v-if="view === 'month'">
+            <FullCalendar :key="cursor.slice(0, 7)" :options="monthOptions" class="br-calendar" />
             <template #fallback>
               <p class="text-stone-700 py-12 text-center">Loading the calendar…</p>
             </template>
           </ClientOnly>
 
-          <p v-if="error" role="alert" class="mt-4 text-sm text-stone-700">The calendar could not be loaded right now. Please try again shortly.</p>
+          <!-- Week: one column per day (rows on a phone), events as cards -->
+          <div v-else-if="view === 'week'" class="grid grid-cols-1 md:grid-cols-7 gap-2">
+            <div
+              v-for="day in weekDays"
+              :key="day.date"
+              class="rounded-2xl p-2 flex md:flex-col gap-2 md:min-h-[9rem]"
+              :class="[day.date === today ? 'bg-amber-100' : 'bg-white/60', { 'hidden md:flex': !day.events.length }]"
+            >
+              <div class="w-12 md:w-auto shrink-0 text-center md:pb-1">
+                <div class="text-[0.6875rem] font-semibold uppercase tracking-widest text-amber-800">{{ day.weekday }}</div>
+                <div class="font-serif font-bold text-lg text-stone-800 leading-tight">{{ day.number }}</div>
+              </div>
+              <div class="flex-1 flex flex-col gap-2 min-w-0">
+                <NuxtLink
+                  v-for="e in day.events"
+                  :key="e.slug"
+                  :to="`/events/${e.slug}`"
+                  class="block rounded-xl px-3 py-2 md:px-2 shadow-sm border transition-shadow hover:shadow-md"
+                  :class="e.source === 'community' ? 'bg-amber-200 border-amber-300' : 'bg-white border-stone-200'"
+                >
+                  <div class="text-xs font-semibold text-amber-900">{{ e.time }}</div>
+                  <div class="font-serif font-bold text-sm md:text-[0.8125rem] text-stone-800 leading-snug hyphens-auto">{{ e.title }}</div>
+                  <div class="text-xs text-stone-700 truncate">{{ e.location }}</div>
+                </NuxtLink>
+              </div>
+            </div>
+            <p v-if="!weekDays.some((d) => d.events.length)" class="md:hidden text-stone-700 text-center py-6">Nothing scheduled this week.</p>
+          </div>
+
+          <!-- Cards: upcoming events as a carousel, styled after the homepage's featured cards -->
+          <div v-else-if="view === 'cards'">
+            <p v-if="!upcoming.length" class="text-stone-700 text-center py-8">Nothing scheduled yet.</p>
+            <template v-else>
+              <div ref="carousel" class="br-carousel flex gap-4 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-3 -mx-1 px-1">
+                <NuxtLink
+                  v-for="e in upcoming"
+                  :key="e.slug"
+                  :to="`/events/${e.slug}`"
+                  class="group snap-start shrink-0 w-[78%] sm:w-60 bg-stone-50 rounded-2xl p-5 border border-stone-200 shadow-sm hover:shadow-md hover:border-amber-200 transition-all text-center"
+                >
+                  <div class="mx-auto mb-4 w-16 rounded-2xl bg-stone-800 py-2">
+                    <div class="text-[0.6875rem] font-semibold uppercase tracking-widest text-amber-200">{{ e.month }}</div>
+                    <div class="font-serif font-bold text-2xl text-amber-50 leading-none">{{ e.number }}</div>
+                  </div>
+                  <h3 class="font-serif font-bold text-lg text-stone-800 mb-1 group-hover:text-amber-800 transition-colors">{{ e.title }}</h3>
+                  <p class="text-sm text-stone-700">{{ e.weekdayLong }}, {{ e.time }}</p>
+                  <p class="text-sm text-stone-700 mb-3">{{ e.location }}</p>
+                  <p v-if="e.source === 'community'" class="text-[0.6875rem] font-semibold uppercase tracking-widest text-amber-800 mb-2">Community event</p>
+                  <span class="text-amber-800 font-semibold text-xs uppercase tracking-wide">View details</span>
+                </NuxtLink>
+              </div>
+              <div class="flex justify-center gap-2 mt-1">
+                <button type="button" :class="roundBtn" aria-label="Previous events" @click="slide(-1)">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 5l-7 7 7 7" /></svg>
+                </button>
+                <button type="button" :class="roundBtn" aria-label="More events" @click="slide(1)">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.25" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" /></svg>
+                </button>
+              </div>
+            </template>
+          </div>
+
+          <!-- List: the same upcoming events, one compact row each -->
+          <div v-else class="flex flex-col gap-2">
+            <p v-if="!upcoming.length" class="text-stone-700 text-center py-8">Nothing scheduled yet.</p>
+            <NuxtLink
+              v-for="e in upcoming"
+              :key="e.slug"
+              :to="`/events/${e.slug}`"
+              class="flex items-center gap-3 rounded-2xl bg-white/70 border border-stone-200 p-2 pr-4 hover:shadow-sm hover:border-amber-200 transition-all"
+            >
+              <div class="w-12 shrink-0 rounded-xl bg-stone-800 py-1.5 text-center">
+                <div class="text-[0.625rem] font-semibold uppercase tracking-widest text-amber-200">{{ e.month }}</div>
+                <div class="font-serif font-bold text-lg text-amber-50 leading-none">{{ e.number }}</div>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="font-serif font-bold text-stone-800 truncate">{{ e.title }}</div>
+                <div class="text-sm text-stone-700 truncate">{{ e.weekday }} {{ e.time }} · {{ e.location }}</div>
+              </div>
+              <span v-if="e.source === 'community'" class="hidden sm:inline shrink-0 text-[0.6875rem] font-semibold uppercase tracking-widest text-amber-800">Community</span>
+            </NuxtLink>
+          </div>
 
           <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs text-stone-700">
             <span class="flex items-center gap-2"><span class="w-3 h-3 rounded-full bg-stone-800" aria-hidden="true" />Brothers Rising</span>
@@ -40,9 +154,7 @@
 <script setup lang="ts">
 import FullCalendar from '@fullcalendar/vue3'
 import dayGridPlugin from '@fullcalendar/vue3/daygrid'
-import listPlugin from '@fullcalendar/vue3/list'
 import classicThemePlugin from '@fullcalendar/vue3/themes/classic'
-import timeGridPlugin from '@fullcalendar/vue3/timegrid'
 import '@fullcalendar/vue3/skeleton.css'
 import '@fullcalendar/vue3/themes/classic/theme.css'
 
@@ -51,39 +163,109 @@ useHead({
   meta: [{ name: 'description', content: 'Upcoming Brothers Rising circles, gatherings and community events. Subscribe to keep your own calendar up to date.' }]
 })
 
+const VIEWS = [
+  { id: 'month', label: 'Month' },
+  { id: 'week', label: 'Week' },
+  { id: 'cards', label: 'Cards' },
+  { id: 'list', label: 'List' }
+] as const
+type View = (typeof VIEWS)[number]['id']
+
+const softBtn = 'inline-flex items-center min-h-[36px] px-4 rounded-full bg-white border border-stone-300 hover:border-stone-500 text-stone-800 font-semibold text-sm transition-colors'
+const roundBtn = 'w-9 h-9 shrink-0 inline-flex items-center justify-center rounded-full bg-white text-stone-800 shadow-sm border border-stone-200 hover:bg-stone-100'
+
 const { data: events, error } = await useFetch<any[]>('/api/events', { default: () => [] })
 
 const feed = `${useRuntimeConfig().public.siteUrl}/calendar.ics`.replace(/^https?:/, 'webcal:')
 const webcal = feed
 const googleSubscribe = `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(feed)}`
-const subscribeBtn = 'inline-flex items-center min-h-[36px] px-4 rounded-full bg-white border border-stone-300 hover:border-stone-500 text-stone-800 font-semibold text-sm transition-colors'
 
-// Rendered client-side only, so window is safe here.
-const phone = import.meta.client && window.innerWidth < 640
+// All dates here are South African calendar days as 'YYYY-MM-DD' strings, handled as UTC so the visitor's timezone never shifts them.
+const utc = (day: string) => new Date(`${day}T00:00:00Z`)
+const iso = (d: Date) => d.toISOString().slice(0, 10)
+const addDays = (day: string, n: number) => iso(new Date(utc(day).getTime() + n * 864e5))
+const mondayOf = (day: string) => addDays(day, -((utc(day).getUTCDay() + 6) % 7))
+const fmt = (day: string, opts: Intl.DateTimeFormatOptions) => utc(day).toLocaleDateString('en-GB', { ...opts, timeZone: 'UTC' })
 
-const options = computed(() => ({
-  plugins: [classicThemePlugin, dayGridPlugin, timeGridPlugin, listPlugin],
-  initialView: phone ? 'listMonth' : 'dayGridMonth',
-  headerToolbar: { left: 'prev,next today', center: 'title', right: phone ? 'listMonth,timeGridWeek,dayGridMonth' : 'dayGridMonth,timeGridWeek,listMonth' },
-  buttonText: { today: 'Today', month: 'Month', week: 'Week', list: 'List' },
+const now = useState('events-now', () => Date.now())
+const today = iso(new Date(now.value + 2 * 3600e3))
+
+// A phone opens on the list; wider screens on the month. Decided after mount so server and client render the same HTML.
+const view = ref<View>('month')
+onMounted(() => {
+  if (window.innerWidth < 640) view.value = 'list'
+})
+
+const cursor = ref(today) // any day inside the month or week being shown
+const paged = computed(() => view.value === 'month' || view.value === 'week')
+const onToday = computed(() =>
+  view.value === 'month' ? cursor.value.slice(0, 7) === today.slice(0, 7) : mondayOf(cursor.value) === mondayOf(today)
+)
+
+function step(dir: number) {
+  if (view.value === 'week') cursor.value = addDays(cursor.value, 7 * dir)
+  else {
+    const d = utc(`${cursor.value.slice(0, 7)}-01`)
+    d.setUTCMonth(d.getUTCMonth() + dir)
+    cursor.value = iso(d)
+  }
+}
+
+// Each event with the display pieces the views need. `start` is local time, e.g. 2026-12-02T18:30:00+02:00.
+const items = computed(() =>
+  (events.value || []).map((e) => {
+    const date = e.start.slice(0, 10)
+    return {
+      ...e,
+      date,
+      time: e.start.slice(11, 16),
+      weekday: fmt(date, { weekday: 'short' }),
+      weekdayLong: fmt(date, { weekday: 'long' }),
+      number: fmt(date, { day: 'numeric' }),
+      month: fmt(date, { month: 'short' })
+    }
+  })
+)
+const upcoming = computed(() => items.value.filter((e) => new Date(e.end).getTime() >= now.value))
+
+const weekDays = computed(() => {
+  const monday = mondayOf(cursor.value)
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(monday, i)
+    return { date, weekday: fmt(date, { weekday: 'short' }), number: fmt(date, { day: 'numeric' }), events: items.value.filter((e) => e.date === date) }
+  })
+})
+
+const title = computed(() => {
+  if (view.value === 'month') return fmt(cursor.value, { month: 'long', year: 'numeric' })
+  if (view.value === 'week') {
+    const monday = mondayOf(cursor.value)
+    return `${fmt(monday, { day: 'numeric', month: 'short' })} – ${fmt(addDays(monday, 6), { day: 'numeric', month: 'short', year: 'numeric' })}`
+  }
+  return 'Upcoming'
+})
+
+const carousel = ref<HTMLElement>()
+const slide = (dir: number) => carousel.value?.scrollBy({ left: dir * carousel.value.clientWidth * 0.8, behavior: 'smooth' })
+
+const monthOptions = computed(() => ({
+  plugins: [classicThemePlugin, dayGridPlugin],
+  initialView: 'dayGridMonth',
+  initialDate: cursor.value,
+  headerToolbar: false as const, // the toolbar above is ours
   // Event times arrive as South African local time; with a named zone and no timezone plugin the calendar shows them as written.
   timeZone: 'Africa/Johannesburg',
   firstDay: 1,
   height: 'auto',
   eventDisplay: 'block',
-  // Month cells are narrow: show the title only there; week and list views still show times.
-  views: { dayGridMonth: { displayEventTime: false } },
-  dayMaxEvents: 3,
-  slotMinTime: '06:00:00',
-  allDaySlot: false,
-  eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
-  noEventsContent: 'Nothing scheduled this month.',
-  events: (events.value || []).map((e) => ({
+  displayEventTime: false, // cells are narrow: title only
+  dayMaxEvents: 2,
+  events: items.value.map((e) => ({
     title: e.title,
     start: e.start,
     end: e.end,
     url: `/events/${e.slug}`,
-    // Brothers Rising events are dark stone chips; community events are amber.
+    // Brothers Rising events are dark stone pills; community events are amber.
     color: e.source === 'community' ? '#d97706' : '#292524',
     contrastColor: e.source === 'community' ? '#1c1917' : '#fffbeb'
   }))
@@ -122,56 +304,18 @@ const options = computed(() => ({
   --fc-classic-strong-border: #d6d3d1;
   font-size: 0.875rem;
 }
-/* The theme's class names are generated, so the extra rules hook onto roles and ARIA state instead. */
+/* The theme's class names are generated, so the extra rules hook onto roles and data attributes instead. */
 
-/* Controls: round, borderless, soft. */
-.br-calendar button {
-  min-height: 36px;
-  border-radius: 9999px !important;
-  font-weight: 600;
-}
-.br-calendar button:not([aria-selected='true']):not(:disabled):hover {
-  background-color: #e7e5e4;
-}
-.br-calendar button[aria-label^='Previous'],
-.br-calendar button[aria-label^='Next'] {
-  width: 36px;
-  padding: 0;
-  background-color: #ffffff;
-  box-shadow: 0 1px 2px rgb(41 37 36 / 0.12);
-}
-/* Month / Week / List as one pill with a sliding dark thumb. */
-.br-calendar [role='tablist'] {
-  gap: 2px;
-  padding: 3px;
-  border-radius: 9999px;
-  background-color: #e7e5e4;
-}
-.br-calendar [role='tablist'] button {
-  min-height: 30px;
-  padding: 0 0.9rem;
-  border: 0;
-}
-.br-calendar button[aria-selected='true'] {
-  color: #fffbeb;
-}
-.br-calendar [role='heading'] {
-  font-family: Georgia, serif;
-  font-size: 1.25rem;
-  color: #292524;
-}
-
-/* Grid: hairlines only, rounded outer edge, shorter rows. */
-.br-calendar > div:nth-child(2) > * {
+/* Grid: hairlines only, rounded outer edge. */
+.br-calendar [role='table'] {
   border-radius: 1rem;
   overflow: hidden;
   background-color: #ffffff99;
 }
-/* Week rows: enough room for a day number and two event pills, no more. */
 /* FullCalendar sizes rows from the grid's width; pin them so the month stays an at-a-glance overview. */
 .br-calendar [role='row']:has(> [role='cell'][data-date]) {
-  flex-basis: 4.5rem !important;
-  min-height: 4.5rem;
+  flex-basis: 4.75rem !important;
+  min-height: 4.75rem;
 }
 @media (max-width: 640px) {
   .br-calendar [role='row']:has(> [role='cell'][data-date]) {
@@ -187,40 +331,16 @@ const options = computed(() => ({
   text-transform: uppercase;
   color: #92400e;
 }
-/* Event pills in the month and week grids (list rows keep their full-width shape). */
-.br-calendar [role='table'] a[href^='/events/'] {
+.br-calendar a[href^='/events/'] {
   border-radius: 9999px;
   padding-inline: 0.5rem;
   font-weight: 600;
 }
-.br-calendar [role='list'] a[href^='/events/'] {
-  font-weight: 600;
+/* The carousel is moved by swipe or its arrow buttons, so its scrollbar is hidden. */
+.br-carousel {
+  scrollbar-width: none;
 }
-/* Phone: title and arrows share the first line, the view switch sits under them, "Today" is dropped. */
-@media (max-width: 640px) {
-  .br-calendar > div:first-child {
-    flex-wrap: wrap;
-    row-gap: 0.6rem;
-  }
-  .br-calendar > div:first-child > div:nth-child(2) {
-    order: 1;
-    flex: 1;
-  }
-  .br-calendar > div:first-child > div:nth-child(1) {
-    order: 2;
-  }
-  .br-calendar > div:first-child > div:nth-child(3) {
-    order: 3;
-    flex-basis: 100%;
-  }
-  .br-calendar button[aria-label^='This'] {
-    display: none;
-  }
-  .br-calendar [role='tablist'] {
-    width: 100%;
-  }
-  .br-calendar [role='tablist'] button {
-    flex: 1;
-  }
+.br-carousel::-webkit-scrollbar {
+  display: none;
 }
 </style>
