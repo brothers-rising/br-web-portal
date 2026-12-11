@@ -3,13 +3,15 @@ export async function sendMail(mail: {
   subject: string
   html: string
   attachments?: { filename: string; content: string }[] // content is base64
+  idempotencyKey?: string
 }): Promise<void> {
+  const { idempotencyKey, ...message } = mail
   const config = useRuntimeConfig()
   if (!config.resendApiKey) throw createError({ statusCode: 500, message: 'RESEND_API_KEY is not set' })
   await $fetch('https://api.resend.com/emails', {
     method: 'POST',
-    headers: { Authorization: `Bearer ${config.resendApiKey}` },
-    body: { from: config.mailFrom, ...mail }
+    headers: { Authorization: `Bearer ${config.resendApiKey}`, ...(idempotencyKey && { 'Idempotency-Key': idempotencyKey }) },
+    body: { from: config.mailFrom, ...message }
   })
 }
 

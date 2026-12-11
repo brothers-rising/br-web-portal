@@ -2,6 +2,7 @@
   <div>
     <NavBar />
     <HeroSection />
+    <WaitlistSection />
     <OfferingsSection />
     <AboutSection />
     <WhoThisIsForSection />
