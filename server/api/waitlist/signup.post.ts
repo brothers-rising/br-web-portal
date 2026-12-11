@@ -11,11 +11,14 @@ const LISTS = {
   }
 } as const
 
-// Letters, spaces, hyphens and apostrophes only: the name goes into an email anyone can trigger, so no links.
-const cleanName = (value: unknown) => String(value ?? '').replace(/[^\p{L}\p{M}' -]/gu, '').trim().slice(0, 40)
+// Letters, spaces, hyphens and apostrophes (straight or curly) only: the name goes into an email anyone can trigger, so no links.
+const cleanName = (value: unknown) => String(value ?? '').replace(/[^\p{L}\p{M}'’ -]/gu, '').trim().slice(0, 40)
 
 export default defineEventHandler(async (event) => {
   const body = await readBody(event)
+  // Hidden field that people never see. Bots fill it in, so pretend it worked and do nothing.
+  // ponytail: stops simple bots only; add a Vercel firewall rate limit for targeted abuse.
+  if (body?.website) return { success: true }
   const email = String(body?.email ?? '').trim().toLowerCase()
   if (email.length > 254 || !/^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(email)) {
     throw createError({ statusCode: 400, message: 'Please enter a valid email address.' })
@@ -41,8 +44,12 @@ export default defineEventHandler(async (event) => {
         fields: { name: firstName || undefined, last_name: cleanName(body?.lastName) || undefined }
       }
     })
-  } catch (err) {
+  } catch (err: any) {
     console.error('Waiting list signup failed:', err)
+    // MailerLite answers 422 for people who unsubscribed or bounced before; retrying never helps them.
+    if (err?.statusCode === 422) {
+      throw createError({ statusCode: 422, message: "We couldn't add this email address. Please email brothersrisingsa@gmail.com and we'll add you." })
+    }
     throw createError({ statusCode: 502, message: 'We could not add you to the list. Please try again.' })
   }
 

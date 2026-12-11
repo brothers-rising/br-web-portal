@@ -32,3 +32,17 @@ test('adds to the chosen list and sends a once-only confirmation', async () => {
 test('rejects a bad email', async () => {
   await assert.rejects(signup({ email: 'nope' } as any), { statusCode: 400 })
 })
+
+test('ignores bots, keeps curly apostrophes and explains a MailerLite refusal', async () => {
+  const before = posted.length
+  await signup({ email: 'bot@b.co', website: 'spam' } as any)
+  assert.equal(posted.length, before)
+
+  await signup({ email: 'd@b.co', firstName: 'D’Angelo' } as any)
+  assert.equal(posted.at(-1).fields.name, 'D’Angelo')
+
+  g.$fetch = async () => {
+    throw Object.assign(new Error('unsubscribed'), { statusCode: 422 })
+  }
+  await assert.rejects(signup({ email: 'gone@b.co' } as any), { statusCode: 422, message: /brothersrisingsa@gmail.com/ })
+})

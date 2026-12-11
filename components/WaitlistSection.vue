@@ -12,11 +12,14 @@
   </button>
 
   <!-- Native dialog: Esc, focus handling and the backdrop come with it -->
-  <dialog ref="popup" aria-label="Join the Brotherhood waiting list" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-stone-900 p-6 text-center backdrop:bg-black/70" @click.self="popup?.close()">
-    <button type="button" aria-label="Close" class="absolute top-2 right-2 w-10 h-10 text-2xl text-stone-300 hover:text-white" @click="popup?.close()">&times;</button>
-    <h2 class="text-2xl font-serif font-bold text-amber-50 mt-4 mb-2">Join the waiting list</h2>
-    <p class="text-stone-300 mb-5">Be the first to hear about the Brotherhood online community.</p>
-    <WaitlistForm />
+  <dialog ref="popup" aria-label="Join the Brotherhood waiting list" class="w-[calc(100%-2rem)] max-w-md rounded-2xl bg-stone-900 p-0 text-center backdrop:bg-black/70" @click.self="popup?.close()">
+    <!-- The padding lives here, so only a tap on the backdrop counts as a tap on the dialog itself -->
+    <div class="p-6">
+      <button type="button" aria-label="Close" class="absolute top-2 right-2 w-10 h-10 text-2xl text-stone-300 hover:text-white" @click="popup?.close()">&times;</button>
+      <h2 class="text-2xl font-serif font-bold text-amber-50 mt-4 mb-2">Join the waiting list</h2>
+      <p class="text-stone-300 mb-5">Be the first to hear about the Brotherhood online community.</p>
+      <WaitlistForm />
+    </div>
   </dialog>
 </template>
 

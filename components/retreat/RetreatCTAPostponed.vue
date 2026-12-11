@@ -17,6 +17,7 @@
           class="text-left space-y-4 mb-10"
           @submit.prevent="handleSubmit"
         >
+          <input v-model="form.website" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden" />
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="firstName" class="block text-sm font-medium text-amber-200 mb-1">First name</label>
@@ -119,7 +120,8 @@
 const form = reactive({
   firstName: '',
   lastName: '',
-  email: ''
+  email: '',
+  website: ''
 })
 
 const isSubmitted = ref(false)
@@ -138,6 +140,7 @@ async function handleSubmit() {
         firstName: form.firstName,
         lastName: form.lastName,
         email: form.email,
+        website: form.website,
         list: 'retreat'
       }
     })
