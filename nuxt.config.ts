@@ -7,6 +7,8 @@ export default defineNuxtConfig({
     mailerLiteApiKey: process.env.MAILERLITE_API_KEY,
     mailerLiteNewsletterGroup: process.env.MAILERLITE_NEWSLETTER_GROUP,
     mailerLiteRetreatGroup: process.env.MAILERLITE_RETREAT_GROUP,
+    mailerLiteBrotherhoodGroup: process.env.MAILERLITE_BROTHERHOOD_GROUP,
+    mailerLiteRetreatWaitlistGroup: process.env.MAILERLITE_RETREAT_WAITLIST_GROUP,
     yocoSecretKey: process.env.YOCO_SECRET_KEY,
     yocoWebhookSecret: process.env.YOCO_WEBHOOK_SECRET,
     resendApiKey: process.env.RESEND_API_KEY,

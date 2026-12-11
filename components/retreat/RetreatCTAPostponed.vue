@@ -63,6 +63,7 @@
 
           <button
             type="submit"
+            :disabled="sending"
             class="w-full sm:w-auto inline-block min-h-[48px] px-8 py-3 bg-amber-600 text-white font-semibold uppercase text-sm tracking-wide rounded hover:bg-amber-700 transition-colors shadow-lg"
           >
             Join Waitlist
@@ -124,8 +125,11 @@ const form = reactive({
 const isSubmitted = ref(false)
 const errorMessage = ref('')
 
+const sending = ref(false)
+
 async function handleSubmit() {
   errorMessage.value = ''
+  sending.value = true
 
   try {
     await $fetch('/api/waitlist/signup', {
@@ -133,12 +137,15 @@ async function handleSubmit() {
       body: {
         firstName: form.firstName,
         lastName: form.lastName,
-        email: form.email
+        email: form.email,
+        list: 'retreat'
       }
     })
     isSubmitted.value = true
   } catch (err: any) {
     errorMessage.value = err.data?.message || err.message || 'Something went wrong. Please try again or contact us.'
+  } finally {
+    sending.value = false
   }
 }
 </script>
